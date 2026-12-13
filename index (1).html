@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scan &amp; Print Counter</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="status-badge status-open" id="shopStatusBadge">Checking Timing...</div>
+      <h1 id="shopHeading">Scan &amp; Print Counter</h1>
+      <p id="shopSubheading">File chunein, page range ya total pages set karein aur UPI QR se pay karein</p>
+    </div>
+
+    <div class="toolbar-wrap">
+      <button aria-expanded="false" class="btn-pill" id="rateCardBtn" type="button">Rate Card</button>
+      <button aria-expanded="false" class="btn-pill" id="recentOrdersBtn" type="button">Recent Orders</button>
+      <button aria-expanded="false" class="btn-pill admin-pill" id="adminPanelBtn" type="button">Admin Settings</button>
+    </div>
+
+    <div class="preset-bar">
+      <div class="preset-label">Urgent Quick Presets:</div>
+      <div class="preset-buttons">
+        <button class="btn-preset" id="presetPassportBtn" type="button">Passport Photo Set (8 pcs)</button>
+        <button class="btn-preset" id="presetIdBtn" type="button">ID / Aadhaar / PAN + Lam</button>
+      </div>
+    </div>
+
+    <div class="panel-box" id="rateCardBox">
+      <h3>Shop Rate Card</h3>
+      <div class="rate-group-title">Print &amp; Photo Services</div>
+      <ul class="rate-list" id="rateServicesList"></ul>
+
+      <div class="rate-group-title">Sides &amp; Bulk Slab Offers</div>
+      <ul class="rate-list" id="rateOffersList"></ul>
+
+      <div class="rate-group-title">Lamination, Binding &amp; Presets</div>
+      <ul class="rate-list" id="rateAddonsList"></ul>
+    </div>
+
+    <div class="panel-box" id="recentOrdersBox">
+      <h3>Recent Counter Orders (This Browser)</h3>
+      <div class="log-summary" id="ordersSummaryBar">Total Orders: 0 | Total Amount: ₹0</div>
+      <ul class="log-list" id="recentOrdersList"></ul>
+      <button class="btn btn-secondary" id="clearOrdersBtn" type="button">Clear Order History</button>
+    </div>
+
+    <div class="panel-box admin-panel" id="adminPanelBox">
+      <h3>Admin Settings Panel</h3>
+      <div class="admin-note">Settings is browser ke localStorage mein save hoti hain (counter convenience ke liye).</div>
+
+      <div id="adminLockView">
+        <div class="form-group">
+          <label for="adminPinInput">Admin PIN</label>
+          <input id="adminPinInput" placeholder="Enter Admin PIN" type="password" />
+        </div>
+        <button class="btn btn-dark" id="unlockAdminBtn" type="button">Unlock Settings</button>
+        <div class="admin-msg" id="adminLockMsg"></div>
+      </div>
+
+      <div id="adminEditorView" style="display:none;">
+        <div class="admin-section-title">Shop, OSM Location &amp; UPI Details</div>
+        <div class="row">
+          <div class="form-group">
+            <label for="cfgShopName">Shop Name</label>
+            <input id="cfgShopName" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="cfgUpiId">UPI ID</label>
+            <input id="cfgUpiId" type="text" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="cfgWhatsapp">WhatsApp (with 91)</label>
+            <input id="cfgWhatsapp" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="cfgPassportCount">Passport Set Count</label>
+            <input id="cfgPassportCount" min="1" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="cfgLat">OSM Latitude</label>
+            <input id="cfgLat" step="any" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="cfgLng">OSM Longitude</label>
+            <input id="cfgLng" step="any" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="cfgOpenHour">Open Hour (0-23)</label>
+            <input id="cfgOpenHour" max="23" min="0" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="cfgCloseHour">Close Hour (0-23)</label>
+            <input id="cfgCloseHour" max="23" min="0" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="cfgEtaMins">Est. Ready (mins)</label>
+            <input id="cfgEtaMins" max="240" min="1" type="number" />
+          </div>
+        </div>
+
+        <div class="admin-section-title">Print &amp; Photo Rates (₹)</div>
+        <div class="row">
+          <div class="form-group">
+            <label for="rateBwA4">A4 B&amp;W / page</label>
+            <input id="rateBwA4" min="0" step="0.5" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="rateColA4">A4 Colour / page</label>
+            <input id="rateColA4" min="0" step="0.5" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="rateBwA3">A3 B&amp;W / page</label>
+            <input id="rateBwA3" min="0" step="0.5" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="rateColA3">A3 Colour / page</label>
+            <input id="rateColA3" min="0" step="0.5" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="ratePhoto4x6">Photo 4x6 / photo</label>
+            <input id="ratePhoto4x6" min="0" step="0.5" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="ratePhotoA4">Photo A4 / sheet</label>
+            <input id="ratePhotoA4" min="0" step="0.5" type="number" />
+          </div>
+        </div>
+
+        <div class="admin-section-title">Sides, Bulk Discount &amp; Add-ons</div>
+        <div class="row">
+          <div class="form-group">
+            <label for="cfgDoubleDisc">Double Side Off (%)</label>
+            <input id="cfgDoubleDisc" max="90" min="0" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="cfgSlab1Pages">Slab 1 Min Pages</label>
+            <input id="cfgSlab1Pages" min="1" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="cfgSlab1Off">Slab 1 Off (%)</label>
+            <input id="cfgSlab1Off" max="90" min="0" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="cfgSlab2Pages">Slab 2 Min Pages</label>
+            <input id="cfgSlab2Pages" min="1" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="cfgSlab2Off">Slab 2 Off (%)</label>
+            <input id="cfgSlab2Off" max="90" min="0" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="rateLamA4">Lam A4/Photo (₹)</label>
+            <input id="rateLamA4" min="0" step="0.5" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="rateLamA3">Lam A3 (₹)</label>
+            <input id="rateLamA3" min="0" step="0.5" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="rateBindSpiral">Spiral Bind (₹)</label>
+            <input id="rateBindSpiral" min="0" step="0.5" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="rateBindSoft">Soft Bind (₹)</label>
+            <input id="rateBindSoft" min="0" step="0.5" type="number" />
+          </div>
+        </div>
+
+        <div class="admin-section-title">Admin PIN &amp; Backup / Restore</div>
+        <div class="form-group">
+          <label for="cfgNewPin">Change Admin PIN (4+ chars, blank = keep current)</label>
+          <input id="cfgNewPin" placeholder="New PIN (optional)" type="password" />
+        </div>
+        <div class="form-group">
+          <label for="cfgJsonBox">Settings JSON (Export / Paste to Import)</label>
+          <textarea id="cfgJsonBox" placeholder="Click Export JSON or paste saved JSON here..."></textarea>
+        </div>
+        <div class="row">
+          <button class="btn btn-secondary" id="exportJsonBtn" type="button">Export JSON</button>
+          <button class="btn btn-secondary" id="importJsonBtn" type="button">Import JSON</button>
+        </div>
+
+        <button class="btn btn-primary" id="saveAdminBtn" type="button">Save All Settings</button>
+        <button class="btn btn-secondary" id="resetDefaultsBtn" type="button">Reset to Code Defaults</button>
+        <button class="btn btn-secondary" id="lockAdminBtn" type="button">Lock Admin Panel</button>
+        <div class="admin-msg" id="adminSaveMsg"></div>
+      </div>
+    </div>
+
+    <div class="osm-card">
+      <div class="osm-header">
+        <div>
+          <div class="osm-title">Counter Location (OpenStreetMap)</div>
+          <div class="osm-sub" id="osmCoordsLabel">Lat: 26.1445, Lng: 91.7362</div>
+        </div>
+        <a class="btn-mini" href="https://www.openstreetmap.org/?mlat=26.1445&mlon=91.7362#map=16/26.1445/91.7362" id="osmExternalLink" rel="noopener noreferrer" target="_blank">Open in OSM</a>
+      </div>
+      <div id="osmMap"></div>
+    </div>
+
+    <div class="slab-banner" id="slabInfo">
+      Bulk Offer: 20+ pages par 10% off | 50+ pages par 20% off (Print charges par)
+    </div>
+
+    <div class="form-group">
+      <label for="custName">Customer Name / Mobile</label>
+      <input id="custName" placeholder="Ex: Deepak - 9876543210" type="text" />
+    </div>
+
+    <div class="form-group">
+      <label for="docFile">Select File(s) (PDF, JPG, PNG)</label>
+      <input accept=".pdf,image/*" id="docFile" multiple="multiple" type="file" />
+      <div class="file-status" id="fileStatus"></div>
+    </div>
+
+    <div class="form-group">
+      <label for="serviceType">Print / Photo Service</label>
+      <select id="serviceType">
+        <option data-rate="2" data-unit="page" value="A4 Black &amp; White">A4 Black &amp; White (₹2 / page)</option>
+        <option data-rate="10" data-unit="page" value="A4 Colour">A4 Colour (₹10 / page)</option>
+        <option data-rate="8" data-unit="page" value="A3 Black &amp; White">A3 Black &amp; White (₹8 / page)</option>
+        <option data-rate="25" data-unit="page" value="A3 Colour">A3 Colour (₹25 / page)</option>
+        <option data-rate="15" data-unit="photo" value="Photo Paper (4x6 Glossy)">Photo Paper 4x6 Glossy (₹15 / photo)</option>
+        <option data-rate="40" data-unit="sheet" value="Photo Paper (A4 Glossy)">Photo Paper A4 Glossy (₹40 / sheet)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="pageMode">Page Selection</label>
+      <select id="pageMode">
+        <option value="all">All Pages / Full Document</option>
+        <option value="range">Custom Page Range (e.g. 1-5)</option>
+      </select>
+    </div>
+
+    <div class="range-box" id="rangeBox">
+      <label for="pageRangeInput">Page Range (e.g. 1-5 ya 1-3, 7, 10-12)</label>
+      <input id="pageRangeInput" placeholder="Ex: 1-5" type="text" />
+      <div class="range-hint">Start aur end page dash (-) se likhein, alag-alag pages/ranges ke liye comma (,) lagayein.</div>
+      <div class="range-status" id="rangeStatus"></div>
+    </div>
+
+    <div class="row">
+      <div class="form-group">
+        <label for="pageCount">Total Pages / Photos</label>
+        <input id="pageCount" min="1" type="number" value="1" />
+      </div>
+      <div class="form-group">
+        <label for="copyCount">Copies</label>
+        <input id="copyCount" min="1" type="number" value="1" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="form-group">
+        <label for="printSide">Sides (A4/A3)</label>
+        <select id="printSide">
+          <option data-factor="1" value="Single Sided">Single Sided</option>
+          <option data-factor="0.9" value="Double Sided">Double Sided (10% off)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="laminationType">Lamination</label>
+        <select id="laminationType">
+          <option data-lam="0" value="No Lamination">No Lamination (₹0)</option>
+          <option data-lam="20" value="A4 / Photo Lamination">A4 / Photo Lamination (₹20/sheet)</option>
+          <option data-lam="45" value="A3 Lamination">A3 Lamination (₹45/sheet)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="bindingType">Binding (Per Copy)</label>
+      <select id="bindingType">
+        <option data-bind="0" value="No Binding">No Binding (₹0)</option>
+        <option data-bind="35" value="Spiral Binding">Spiral Binding (₹35 / copy)</option>
+        <option data-bind="50" value="Soft Binding">Soft Binding (₹50 / copy)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="printNote">Print Instructions / Note (Optional)</label>
+      <textarea id="printNote" placeholder="Ex: First page colour, baaki B&amp;W / Staple top-left"></textarea>
+    </div>
+
+    <div class="breakdown">
+      <div><span>Print / Photo Charges:</span><span>₹<span id="printCostDisplay">2</span></span></div>
+      <div class="discount-row"><span>Bulk Discount (<span id="discPercentDisplay">0%</span>):</span><span>-₹<span id="discAmountDisplay">0</span></span></div>
+      <div><span>Lamination Charges:</span><span>₹<span id="lamCostDisplay">0</span></span></div>
+      <div><span>Binding Charges:</span><span>₹<span id="bindCostDisplay">0</span></span></div>
+    </div>
+
+    <div class="bill-box">
+      <span class="bill-label">Total Payable</span>
+      <span class="bill-amount">₹<span id="totalDisplay">2</span></span>
+    </div>
+
+    <button class="btn btn-primary" id="payNowBtn" type="button">Generate UPI QR &amp; Token</button>
+
+    <div class="qr-section" id="qrSection">
+      <div class="badges-line">
+        <span class="token-badge" id="tokenBadge">Token: #ORD-0000</span>
+        <span class="eta-badge" id="etaBadge">Est. Ready: ~15 mins</span>
+      </div>
+      <h3>Scan &amp; Pay ₹<span id="qrAmount">2</span></h3>
+      <div class="qr-wrapper">
+        <img alt="UPI QR Code" id="upiQrImg" src="" />
+      </div>
+      <div class="upi-row">
+        <span class="upi-id-tag">UPI ID: <strong id="showUpiId"></strong></span>
+        <button class="btn-mini" id="copyUpiBtn" type="button">Copy UPI ID</button>
+      </div>
+      <a class="btn btn-upi" href="#" id="upiAppBtn">Pay via GPay / PhonePe / Paytm</a>
+      <button class="btn btn-copy" id="copySummaryBtn" type="button">Copy Order Summary</button>
+      <button class="btn btn-share" id="shareOrderBtn" type="button">Share Order Details</button>
+      <a class="btn btn-wa" href="#" id="whatsappBtn" rel="noopener noreferrer" target="_blank">Send Order Details on WhatsApp</a>
+
+      <div class="confirm-box">
+        <label class="confirm-label" for="paidConfirmCheck">
+          <input id="paidConfirmCheck" type="checkbox" />
+          <span>Payment complete / confirm ho gaya — Order Slip dikhayein</span>
+        </label>
+      </div>
+
+      <div class="slip-card" id="slipCard">
+        <div class="slip-top">
+          <span class="slip-title" id="slipShopTitle">Order Slip</span>
+          <span class="slip-status">PAYMENT CONFIRMED</span>
+        </div>
+        <div class="slip-meta" id="slipDetails"></div>
+        <button class="btn btn-slip-print" id="printSlipBtn" type="button">Print / Save Order Slip</button>
+      </div>
+
+      <button class="btn btn-reset" id="newOrderBtn" type="button">Start New Order</button>
+
+      <p class="note">Counter par token number aur payment confirmation dikha kar print lein.</p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
